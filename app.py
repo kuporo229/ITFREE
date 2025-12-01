@@ -1,59 +1,63 @@
 from flask import Flask, render_template, request
 import pickle
-import numpy as np
+import pandas as pd  # Still required for creating the input table
 
 app = Flask(__name__)
 
 # --- CONFIGURATION ---
-SALARY_PER_TEACHER = 324000  # SG-11 Annual Salary
-BENEFITS_PCT = 0.20          # 20% Benefits
-MOOE_PER_HEAD = 12000        # Maintenance & Operations
+SALARY_PER_TEACHER = 324000
+BENEFITS_PCT = 0.20
+MOOE_PER_HEAD = 12000
 
 # --- LOAD MODELS ---
 try:
     with open('teacher_models.pkl', 'rb') as f:
         model_data = pickle.load(f)
         
-    # We use Linear Regression for the count so it extrapolates trends correctly
-    count_model = model_data['linear_regression']
-    status_model = model_data['logistic_regression']
-    le_region = model_data['le_region']
-    le_level = model_data['le_level']
+    count_model = model_data['count_model']   # Now a Linear Regression Pipeline
+    status_model = model_data['status_model'] # Now a Logistic Regression Pipeline
+    
+    # Dropdown options are now stored directly as lists
+    regions = model_data['regions']
+    levels = model_data['levels']
+    
+    print("✅ Models loaded successfully.")
+
 except Exception as e:
-    print(f"Error loading models: {e}")
-    # You might want to handle this gracefully in a real app
+    print(f"❌ Error loading models: {e}")
+    count_model = None
+    regions = []
+    levels = []
 
 @app.route('/', methods=['GET', 'POST'])
 def index():
     report = None
     
-    # Dropdown lists
-    regions = sorted(le_region.classes_)
-    levels = sorted(le_level.classes_)
-    
     # Defaults
-    sel_region = regions[0]
-    sel_level = levels[0]
+    sel_region = regions[0] if regions else ""
+    sel_level = levels[0] if levels else ""
     sel_year = 2025
 
-    if request.method == 'POST':
+    if request.method == 'POST' and count_model:
         try:
             sel_region = request.form['region']
             sel_level = request.form['level']
             sel_year = int(request.form['year'])
             
-            # Encode inputs
-            region_code = le_region.transform([sel_region])[0]
-            level_code = le_level.transform([sel_level])[0]
+            # --- PREDICTION ---
+            # We just create a DataFrame with the raw strings ("NCR", "Elementary").
+            # The Pipeline handles all the math/encoding automatically!
+            input_data = pd.DataFrame({
+                'Year': [sel_year],
+                'Region': [sel_region],
+                'Level': [sel_level]
+            })
             
-            # Create feature array
-            features = np.array([[sel_year, region_code, level_code]])
+            # 1. Predict Count (Linear Regression Extrapolates Automatically)
+            pred_count = int(count_model.predict(input_data)[0])
             
-            # 1. Predict Count (Linear Regression)
-            pred_count = int(count_model.predict(features)[0])
-            
-            # 2. Predict Status (Logistic Regression)
-            pred_class = status_model.predict(features)[0]
+            # 2. Predict Status
+            pred_class = status_model.predict(input_data)[0]
             status_text = "High Capacity" if pred_class == 1 else "Low Capacity"
             
             # 3. Calculate Budget

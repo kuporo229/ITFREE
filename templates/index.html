@@ -4,76 +4,99 @@
     <meta charset="UTF-8">
     <title>DepEd Budget Allocator</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        .card { border-radius: 15px; }
+        .card-header { border-top-left-radius: 15px !important; border-top-right-radius: 15px !important; }
+    </style>
 </head>
 <body class="bg-light">
 
 <div class="container mt-5">
     <div class="row justify-content-center">
         <div class="col-md-8">
-            <h2 class="text-center mb-4 fw-bold">💰 Public School Budget System</h2>
+            <h2 class="text-center mb-4 fw-bold text-primary">💰 Public School Budget System</h2>
             
-            <div class="card p-4 shadow-sm mb-4">
+            {% if not regions %}
+            <div class="alert alert-warning shadow-sm" role="alert">
+                <h4 class="alert-heading">⚠️ System Warning</h4>
+                <p>The prediction models (<code>teacher_models.pkl</code>) could not be loaded. Please check if the file exists in the application directory.</p>
+            </div>
+            {% endif %}
+
+            <div class="card p-4 shadow-sm mb-4 bg-white">
                 <form method="POST" class="row g-3">
                     <div class="col-md-4">
-                        <label class="fw-bold">Region</label>
-                        <select name="region" class="form-select">
+                        <label class="fw-bold form-label">Region</label>
+                        <select name="region" class="form-select" {% if not regions %}disabled{% endif %}>
                             {% for r in regions %}
                             <option value="{{ r }}" {% if r == sel_region %}selected{% endif %}>{{ r }}</option>
                             {% endfor %}
                         </select>
                     </div>
                     <div class="col-md-4">
-                        <label class="fw-bold">Level</label>
-                        <select name="level" class="form-select">
+                        <label class="fw-bold form-label">Level</label>
+                        <select name="level" class="form-select" {% if not regions %}disabled{% endif %}>
                             {% for l in levels %}
                             <option value="{{ l }}" {% if l == sel_level %}selected{% endif %}>{{ l }}</option>
                             {% endfor %}
                         </select>
                     </div>
                     <div class="col-md-4">
-                        <label class="fw-bold">Fiscal Year</label>
-                        <input type="number" name="year" class="form-control" value="{{ sel_year }}" required>
+                        <label class="fw-bold form-label">Fiscal Year</label>
+                        <input type="number" name="year" class="form-control" value="{{ sel_year }}" min="2010" max="2030" required {% if not regions %}disabled{% endif %}>
                     </div>
                     <div class="col-12">
-                        <button type="submit" class="btn btn-primary w-100 fw-bold">Calculate Budget</button>
+                        <button type="submit" class="btn btn-primary w-100 fw-bold py-2" {% if not regions %}disabled{% endif %}>
+                            🚀 Calculate Budget Allocation
+                        </button>
                     </div>
                 </form>
             </div>
 
-            {% if report %}
+            {% if report and report.error %}
+            <div class="alert alert-danger shadow-sm text-center">
+                <strong>Calculation Error:</strong> {{ report.error }}
+            </div>
+            {% endif %}
+
+            {% if report and not report.error %}
             <div class="card shadow border-0">
-                <div class="card-header bg-dark text-white text-center">
-                    <h5>Forecast for Fiscal Year {{ report.year }}</h5>
+                <div class="card-header bg-primary text-white text-center py-3">
+                    <h5 class="mb-0">Forecast for Fiscal Year {{ report.year }}</h5>
                 </div>
-                <div class="card-body">
-                    <div class="row text-center mb-4">
-                        <div class="col-6">
-                            <h6>Predicted Teachers</h6>
-                            <h2 class="text-primary fw-bold">{{ report.count }}</h2>
+                <div class="card-body p-4">
+                    <div class="row text-center mb-4 align-items-center">
+                        <div class="col-6 border-end">
+                            <h6 class="text-muted text-uppercase small">Predicted Teachers</h6>
+                            <h1 class="text-primary fw-bold display-5">{{ report.count }}</h1>
                         </div>
                         <div class="col-6">
-                            <h6>Capacity Status</h6>
-                            <h4 class="{{ 'text-success' if 'High' in report.status else 'text-danger' }} fw-bold">
+                            <h6 class="text-muted text-uppercase small">Capacity Status</h6>
+                            <h4 class="{{ 'text-success' if 'High' in report.status else 'text-danger' }} fw-bold mb-0">
                                 {{ report.status }}
                             </h4>
                         </div>
                     </div>
-                    <hr>
-                    <h6 class="text-muted small text-uppercase">Budget Breakdown</h6>
-                    <ul class="list-group list-group-flush">
-                        <li class="list-group-item d-flex justify-content-between">
-                            <span>Personnel Services (Salaries)</span> <span class="fw-bold">{{ report.salary }}</span>
-                        </li>
-                        <li class="list-group-item d-flex justify-content-between">
-                            <span>Benefits (GSIS/PhilHealth)</span> <span class="fw-bold">{{ report.benefits }}</span>
-                        </li>
-                        <li class="list-group-item d-flex justify-content-between">
-                            <span>MOOE (Operations)</span> <span class="fw-bold">{{ report.mooe }}</span>
-                        </li>
-                        <li class="list-group-item list-group-item-success d-flex justify-content-between fs-5 fw-bold">
-                            <span>TOTAL REQUIRED</span> <span>{{ report.total }}</span>
-                        </li>
-                    </ul>
+                    
+                    <div class="bg-light p-3 rounded mb-3">
+                        <h6 class="text-muted small text-uppercase mb-3 fw-bold">Estimated Budget Breakdown</h6>
+                        <ul class="list-group list-group-flush bg-transparent">
+                            <li class="list-group-item bg-transparent d-flex justify-content-between align-items-center border-bottom">
+                                <span>Personnel Services (Salaries)</span> <span class="fw-bold text-dark">{{ report.salary }}</span>
+                            </li>
+                            <li class="list-group-item bg-transparent d-flex justify-content-between align-items-center border-bottom">
+                                <span>Benefits (GSIS/PhilHealth)</span> <span class="fw-bold text-dark">{{ report.benefits }}</span>
+                            </li>
+                            <li class="list-group-item bg-transparent d-flex justify-content-between align-items-center">
+                                <span>MOOE (Operations)</span> <span class="fw-bold text-dark">{{ report.mooe }}</span>
+                            </li>
+                        </ul>
+                    </div>
+
+                    <div class="alert alert-success d-flex justify-content-between align-items-center mb-0">
+                        <span class="fs-5 fw-bold">TOTAL REQUIRED</span> 
+                        <span class="fs-4 fw-bold">{{ report.total }}</span>
+                    </div>
                 </div>
             </div>
             {% endif %}
